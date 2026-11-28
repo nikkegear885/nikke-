@@ -5003,7 +5003,7 @@ function applyBlablalinkSyncPayload(p,targetAccount){
           .map(i=>characterName(i,sourceData[i])).filter(Boolean)
       : []
   );
-  const normalizeRosterName=name=>String(name??'').normalize('NFKC').toLowerCase().replace(/[\\s:：·•._'’“”"\\-–—()\\[\\]{}]/g,'');
+  const normalizeRosterName=name=>String(name??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
   const byName=new Map(targetData.map((r,i)=>[normalizeRosterName(r?.['이름']),i]));
   const isExternal=p.sync_type==='scriptless_external';
   let partialExternal=isExternal&&(p.partial_identification===true||
@@ -5011,6 +5011,10 @@ function applyBlablalinkSyncPayload(p,targetAccount){
     (Number(p.external_character_count)>0&&Number(p.external_character_count)>Number(p.character_count)));
   let verifiedUpdates=Array.isArray(p.updates)?p.updates:[];
   const applyRejected=[];
+  // A complete list of identities is independent of complete equipment/skill data.
+  // This permits initial "미보유" classification even if some owned Nikkes have bad details.
+  let ownershipRosterComplete=false;
+  let completeOwnedNames=[];
   if(isExternal){
     const allUpdates=verifiedUpdates;
     const counts=new Map();
@@ -5043,8 +5047,28 @@ function applyBlablalinkSyncPayload(p,targetAccount){
     }
     if(!verifiedUpdates.length)
       throw new Error('검증을 통과한 니케가 없어 동기화하지 않았습니다. '+applyRejected.slice(0,5).join(' / '));
-    if(!Array.isArray(p.ownedNames)||p.ownedNames.length!==allUpdates.length)
+    const claimedNames=Array.isArray(p.ownedNames)?p.ownedNames:[];
+    if(claimedNames.length<allUpdates.length)
       applyRejected.push('외부 API 보유 이름 목록 수 불일치');
+    if(p.owned_roster_complete===true){
+      const claimedCodes=Array.isArray(p.ownedCodes)?p.ownedCodes:[];
+      const canonicalNames=claimedNames.map((name,i)=>
+        canonicalSyncCharacterName(name,claimedCodes[i]));
+      const normalizedNames=canonicalNames.map(normalizeRosterName);
+      const identified=new Set(normalizedNames);
+      const sourceCount=Number(p.external_character_count);
+      const allVerified=verifiedUpdates.every(u=>identified.has(normalizeRosterName(
+        canonicalSyncCharacterName(u.name,u.name_code??u.nameCode))));
+      if(Number.isInteger(sourceCount)&&sourceCount>0&&
+         claimedNames.length===sourceCount&&claimedCodes.length===sourceCount&&
+         identified.size===sourceCount&&
+         normalizedNames.every(key=>key&&byName.has(key))&&allVerified){
+        ownershipRosterComplete=true;
+        completeOwnedNames=canonicalNames;
+      }else{
+        applyRejected.push('전체 보유 목록 신원 검증 실패 · 미보유 자동 판정 보류');
+      }
+    }
     // A full response with an incorrect upstream count must not erase formerly owned
     // characters when the same public profile and server are synchronized again.
     try{
@@ -5054,9 +5078,12 @@ function applyBlablalinkSyncPayload(p,targetAccount){
          Number(priorMeta.areaId)===Number(p.area_id)){
         const priorOwned=JSON.parse(localStorage.getItem(accountStorageKey(ACCOUNT_SYNCED_OWNED_PREFIX,syncAccount))||'[]');
         if(Array.isArray(priorOwned)&&priorOwned.length){
-          const incomingNames=new Set(verifiedUpdates.map(u=>
-            normalizeRosterName(canonicalSyncCharacterName(u.name,u.name_code??u.nameCode))));
+          const incomingNames=new Set((ownershipRosterComplete
+            ? completeOwnedNames
+            : verifiedUpdates.map(u=>canonicalSyncCharacterName(u.name,u.name_code??u.nameCode)))
+            .map(normalizeRosterName));
           const missing=priorOwned.filter(name=>!incomingNames.has(normalizeRosterName(name)));
+          if(missing.length)ownershipRosterComplete=false;
           for(const name of missing)
             applyRejected.push(String(name)+' · 동일 계정의 이전 보유 기록과 불일치하여 기존 정보 유지');
         }
@@ -5068,6 +5095,7 @@ function applyBlablalinkSyncPayload(p,targetAccount){
     p.unresolved_character_codes=[...(Array.isArray(p.unresolved_character_codes)?p.unresolved_character_codes:[]),...applyRejected].slice(0,30);
     p.character_count=verifiedUpdates.length;
   }
+  const canApplyFullOwnership=!partialExternal||ownershipRosterComplete;
   let matched=0,changed=0,skillDataCount=0,gearDataCount=0;
   const syncedIndices=new Set();
   for(const u of verifiedUpdates){
@@ -5169,16 +5197,15 @@ function applyBlablalinkSyncPayload(p,targetAccount){
   // Prefer the complete owned roster reported by BlablaLink, not the character-detail response.
   // Older userscripts do not send ownedNames, so use their update names as a compatibility fallback.
   const rosterNames = isExternal
-    ? verifiedUpdates.map(u=>canonicalSyncCharacterName(u.name,u.name_code??u.nameCode))
+    ? (ownershipRosterComplete ? completeOwnedNames :
+       verifiedUpdates.map(u=>canonicalSyncCharacterName(u.name,u.name_code??u.nameCode)))
     : (Array.isArray(p.ownedNames)
        ? p.ownedNames
        : (Array.isArray(p.updates) ? p.updates.map(u=>u?.name) : []));
   const syncedNames=new Set(
     rosterNames.map(name=>canonicalSyncCharacterName(name)).filter(Boolean)
   );
-  if(partialExternal){
-    // The missing identities may belong to already-synced characters.
-    // Preserve their prior ownership rather than falsely marking them unowned.
+  if(!canApplyFullOwnership){
     try{
       const previous=JSON.parse(localStorage.getItem(accountStorageKey(ACCOUNT_SYNCED_OWNED_PREFIX,syncAccount))||'[]');
       if(Array.isArray(previous))previous.forEach(name=>{
@@ -5192,18 +5219,15 @@ function applyBlablalinkSyncPayload(p,targetAccount){
       if(name)syncedNames.add(name);
     });
   }
-  // Newer sync scripts send the authoritative codes of the entire owned roster.
-  // Use them to distinguish Sakura (1012) and Sakura Suzuhara (3015) even if a
-  // worker returns ambiguous display names in the ownedNames fallback list.
   const ownedCodes=new Set(
-    (isExternal ? verifiedUpdates.map(u=>u.name_code??u.nameCode) :
+    (isExternal ? (ownershipRosterComplete ? p.ownedCodes : verifiedUpdates.map(u=>u.name_code??u.nameCode)) :
       (Array.isArray(p.ownedCodes)?p.ownedCodes:[])).map(code=>String(code??'').trim()).filter(Boolean)
   );
   if(ownedCodes.size){
     if(ownedCodes.has('1012'))syncedNames.add('사쿠라');
-    else if(!partialExternal)syncedNames.delete('사쿠라');
+    else if(canApplyFullOwnership)syncedNames.delete('사쿠라');
     if(ownedCodes.has('3015'))syncedNames.add('스즈하라 사쿠라');
-    else if(!partialExternal)syncedNames.delete('스즈하라 사쿠라');
+    else if(canApplyFullOwnership)syncedNames.delete('스즈하라 사쿠라');
   }
   const syncedNameKeys=new Set([...syncedNames].map(normalizeRosterName));
   const isSyncedOwnedName=name=>syncedNames.has(String(name??'').trim())||syncedNameKeys.has(normalizeRosterName(name));
@@ -5212,7 +5236,7 @@ function applyBlablalinkSyncPayload(p,targetAccount){
   // 위시리스트가 별도의 오래된 로컬 보유현황을 기준으로 판정하지 않도록 합니다.
   targetData.forEach(row=>{
     const name=String(row?.['이름']??'').trim();
-    if(partialExternal && !isSyncedOwnedName(name))return;
+    if(!canApplyFullOwnership && !isSyncedOwnedName(name))return;
     const owned=!!name&&isSyncedOwnedName(name);
     row.__nikkeSyncedOwned=owned;
     // A character absent from the authoritative synced roster is unowned; clear stale
@@ -5256,7 +5280,7 @@ function applyBlablalinkSyncPayload(p,targetAccount){
   const nextUnowned=new Set(
     [...preservedUnownedNames].filter(name=>!isSyncedOwnedName(name) && !preservedUnusedNames.has(name))
   );
-  if(!partialExternal){
+  if(canApplyFullOwnership){
     targetData
       .map(r=>String(r?.['이름']??'').trim())
       .filter(Boolean)
@@ -5264,10 +5288,16 @@ function applyBlablalinkSyncPayload(p,targetAccount){
       .filter(name=>!preservedUnusedNames.has(name))
       .forEach(name=>nextUnowned.add(name));
   }
+  // Report whether the complete ownership roster was applied, separately from detail errors.
+  p.ownership_complete_applied=canApplyFullOwnership;
+  p.auto_unowned_count=canApplyFullOwnership?nextUnowned.size:null;
+  p.new_unowned_count=canApplyFullOwnership
+    ? [...nextUnowned].filter(name=>!preservedUnownedNames.has(name)).length
+    : null;
   // 미사용 상태는 유지하되, 이번 동기화에서 실제 장비 응답을 받은 니케의 결과는 다시 초기화하지 않습니다.
   // 응답이 없는 미사용 니케에 한해서만 기존 동작대로 장비/육성 수치를 최저 상태로 초기화합니다.
   for(const name of nextUnused){
-    if(partialExternal)continue; // Unverified roster: do not reset unreturned characters.
+    if(!canApplyFullOwnership)continue; // Keep unverified identities' previous data.
     if(isSyncedOwnedName(name)) continue;
     const idx=byName.get(normalizeRosterName(name));
     if(idx==null)continue;
