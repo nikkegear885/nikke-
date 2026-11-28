@@ -133,6 +133,10 @@
       if(seen.has(code)||codeCounts.get(code)>1||nameCounts.get(keyFor(name))>1){
         unresolved.push(describe(name,code,'중복 식별 정보'));continue;
       }
+      // Identity can be complete even when gear or skills are incomplete.
+      // Keep a full verified ownership roster separate from detail updates.
+      ownedNames.push(name);
+      ownedCodes.push(code);
       try{
       if(!n.equipment||typeof n.equipment!=='object')throw new Error('장비 상세 정보가 누락되어 동기화를 중단했습니다.');
       var parts={};
@@ -149,7 +153,7 @@
         throw new Error('스킬 상세 정보 누락');
       updates.push({name:name,name_code:code,grade:num(n.grade),core:num(n.core),
         skill1:skill1,skill2:skill2,burstSkill:burst,parts:parts});
-      seen.add(code);ownedNames.push(name);ownedCodes.push(code);details++;
+      seen.add(code);details++;
       }catch(err){
         unresolved.push(describe(name,code,String(err&&err.message||err)));
       }
@@ -159,6 +163,7 @@
     // Apply known rows only and explicitly mark the roster as partial.
     // The apply layer must preserve existing data for unidentified rows.
     return {ok:true,sync_type:'scriptless_external',worker_version:'외부 API (nikke-api.pages.dev)',character_count:updates.length,external_character_count:items.length,skipped_character_count:skipped.length,skipped_character_names:skipped,
+      owned_roster_complete:ownedNames.length===items.length && skipped.length===0,
       partial_identification:unresolved.length>0||skipped.length>0,unresolved_character_count:unresolved.length,unresolved_character_codes:unresolved.slice(0,20),
       detail_count:details,detailCount:details,ownedNames:ownedNames,ownedCodes:ownedCodes,updates:updates};
   }
