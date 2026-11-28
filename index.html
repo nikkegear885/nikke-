@@ -5395,7 +5395,9 @@ function applyBlablalinkSyncPayload(p,targetAccount){
   const skillMissingCount=targetData.filter(row=>row&&row.__nikkeSyncedOwned===true&&['스킬1','스킬2','버스트스킬'].some(key=>row[key]===null||row[key]===undefined||row[key]==='')).length;
   const syncEngineLabel=p.sync_type==='scriptless_external'?'외부 API (설치 불필요)':(p.worker_version?'Cloudflare Worker '+String(p.worker_version):(p.scriptVersion?'Tampermonkey v'+String(p.scriptVersion):'동기화 엔진 버전 미확인'));
   console.info('[NIKKE GM] Sync apply summary',{targetAccount:syncAccount,detailCount:p.detailCount||0,matched,gearDataCount,skillDataCount,skillMissingCount,changed,unresolved});
-  toast('BlablaLink 동기화 완료 · '+syncEngineLabel+' · '+matched+'명 반영 · 장비 데이터 '+gearDataCount+'명 · 스킬 데이터 '+skillDataCount+'명 · 스킬 미수신 '+skillMissingCount+'명 · '+changed+'개 변경'+(unresolved?' · 미매칭 '+unresolved+'명':'')+(partialExternal?' · 식별 불가 '+(Number(p.unresolved_character_count)||0)+'명 기존 정보 유지':''));
+  toast('BlablaLink 동기화 완료 · '+syncEngineLabel+' · '+matched+'명 반영 · 장비 데이터 '+gearDataCount+'명 · 스킬 데이터 '+skillDataCount+'명 · 스킬 미수신 '+skillMissingCount+'명 · '+changed+'개 변경'+(unresolved?' · 미매칭 '+unresolved+'명':'')+(partialExternal?' · 식별 불가 '+(Number(p.unresolved_character_count)||0)+'명 기존 정보 유지':'')+(p.ownership_complete_applied
+    ? ' · 미보유 '+p.auto_unowned_count+'명 표시(신규 '+p.new_unowned_count+'명)'
+    : ' · 전체 신원 미확인으로 미보유 자동 판정 보류'));
 }
 window.__NIKKE_GM_APPLY_SYNC__=applyBlablalinkSyncPayload;
 
@@ -7476,7 +7478,7 @@ html.dark-theme #outpostPanel .outpost-final-stage-btn{
   object-position:center;
   border-radius:50%;
 }
-</style><script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261119-partial-1"></script><script src="profile-import-button.js?v=20261119-partial-3"></script><script src="pedia.js?v=1058"></script><script src="wishlist.js?v=3.24"></script><script src="skill-status.js?v=1.16"></script><style id="character-image-column-v004">
+</style><script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261128-roster2"></script><script src="profile-import-button.js?v=20261128-roster2"></script><script src="pedia.js?v=1058"></script><script src="wishlist.js?v=3.24"></script><script src="skill-status.js?v=1.16"></script><style id="character-image-column-v004">
 /* v1.013: 니케 사진을 이름과 분리된 고정 폭 열로 표시 */
 #characterPanel th[data-column-key="사진"],
 #characterPanel td.character-image-column-cell{
