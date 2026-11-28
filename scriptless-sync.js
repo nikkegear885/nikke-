@@ -101,7 +101,7 @@
   }
   function convert(items){
     if(!Array.isArray(items)||items.length===0)throw new Error('외부 API에서 보유 니케 목록을 받지 못했습니다. 프로필 공개 설정을 확인해 주세요.');
-    var updates=[],ownedNames=[],ownedCodes=[],seen=new Set(),details=0,unresolved=[],skipped=[];
+    var updates=[],ownedNames=[],ownedCodes=[],seen=new Set(),details=0,unresolved=[],skipped=[],externalOnly=[];
     var codeCounts=new Map(),nameCounts=new Map();
     var keyFor=function(v){return String(v||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');};
     for(var record of items){
@@ -117,7 +117,12 @@
     var normalize=function(v){return String(v||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');};
     if(!Array.isArray(window.__NIKKE_RAW)||!window.__NIKKE_RAW.length)
       throw new Error('사이트 도감을 불러오지 못해 동기화를 중단했습니다. 새로고침 후 다시 시도해 주세요.');
-    var roster=new Set(window.__NIKKE_RAW.map(r=>normalize(r&&r['이름'])));
+    var rosterNameCounts=new Map();
+    for(var row of window.__NIKKE_RAW){
+      var rowKey=normalize(row&&row['이름']);
+      if(rowKey)rosterNameCounts.set(rowKey,(rosterNameCounts.get(rowKey)||0)+1);
+    }
+    var roster=new Set(rosterNameCounts.keys());
     var slots={head:'머리',body:'몸통',arm:'장갑',leg:'다리'};
     for(var n of items){
       if(!n||typeof n!=='object'){
@@ -128,8 +133,27 @@
       // A valid nameCode can lack localized names when a character is not
       // in the independent provider's static catalog. Never guess identity.
       if(!name){unresolved.push(describe('',code,'이름 식별 실패'));continue;}
-      if(!roster.has(normalize(name))){skipped.push(describe(name,code,'사이트 도감 미등록'));continue;}
-      if(!code){unresolved.push(describe(name,code,'캐릭터 코드 없음'));continue;}
+      if(!roster.has(normalize(name))){
+        // A fully fetched roster may contain new characters absent from this site.
+        // Verified catalog-only codes must not block all known unowned changes.
+        if(code&&codeCounts.get(code)===1&&nameCounts.get(keyFor(name))===1){
+          skipped.push(describe(name,code,'사이트 도감 미등록'));
+          externalOnly.push(code);
+        }else unresolved.push(describe(name,code,'도감 미등록·식별 정보 불완전'));
+        continue;
+      }
+      if(!code){
+        // A unique localized name still establishes ownership if name_code is
+        // missing, except for the two ambiguous Sakura entries.
+        var identity=normalize(name);
+        if(rosterNameCounts.get(identity)===1&&nameCounts.get(keyFor(name))===1&&
+           identity!=='사쿠라'&&identity!=='스즈하라사쿠라'){
+          ownedNames.push(name);ownedCodes.push('');
+          unresolved.push(describe(name,code,'캐릭터 코드 없음 · 상세만 보류'));
+          continue;
+        }
+        unresolved.push(describe(name,code,'캐릭터 코드 없음'));continue;
+      }
       if(seen.has(code)||codeCounts.get(code)>1||nameCounts.get(keyFor(name))>1){
         unresolved.push(describe(name,code,'중복 식별 정보'));continue;
       }
@@ -158,12 +182,16 @@
         unresolved.push(describe(name,code,String(err&&err.message||err)));
       }
     }
-    if(!updates.length && ownedNames.length!==items.length)throw new Error('동기화 가능한 니케가 없습니다. '+unresolved.concat(skipped).slice(0,5).join(' / ')+' · 기존 기록은 유지됩니다.');
+    if(!ownedNames.length)throw new Error('보유 니케의 신원을 확인하지 못했습니다. '+unresolved.concat(skipped).slice(0,5).join(' / ')+' · 기존 기록은 유지됩니다.');
     // Rows with incomplete details were excluded before reaching this point.
     // Apply known rows only and explicitly mark the roster as partial.
     // The apply layer must preserve existing data for unidentified rows.
     return {ok:true,sync_type:'scriptless_external',worker_version:'외부 API (nikke-api.pages.dev)',character_count:updates.length,external_character_count:items.length,skipped_character_count:skipped.length,skipped_character_names:skipped,
-      owned_roster_complete:ownedNames.length===items.length && skipped.length===0,
+      // All source pages and counts were verified before convert().
+      owned_roster_complete:ownedNames.length+externalOnly.length===items.length,
+      roster_site_character_count:ownedNames.length,
+      external_only_character_count:externalOnly.length,
+      external_only_codes:externalOnly,
       partial_identification:unresolved.length>0||skipped.length>0,unresolved_character_count:unresolved.length,unresolved_character_codes:unresolved.slice(0,20),
       detail_count:details,detailCount:details,ownedNames:ownedNames,ownedCodes:ownedCodes,updates:updates};
   }
