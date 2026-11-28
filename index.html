@@ -6113,13 +6113,20 @@ function loadAccountUnowned(account){
 let unownedCharacters=loadAccountUnowned(activeAccount);
 function hasSavedOwnershipEvidence(row){
   if(!row || typeof row !== 'object') return false;
-  // Keep explicit ownership progress from being overridden by an incomplete profile-sync result.
+  // Sync-owned status is authoritative. Do not infer ownership from default 9T
+  // gear slots or stale progress retained by a previous account.
+  if(row.__nikkeSyncedOwned===false)return false;
+  if(row.__nikkeSyncedOwned===true)return true;
+  // Legacy/manual rows without a sync flag may still carry ownership evidence.
   for(const key of ['돌파','전투력','협투력','호감도','코강','스킬1','스킬2','버스트스킬']){
     const value=Number(String(row[key]??'').replace(/,/g,''));
     if(Number.isFinite(value)&&value>0)return true;
   }
   for(const part of ['머리','몸통','장갑','다리']){
-    for(const suffix of ['_티어','_레벨','_옵1값','_옵2값','_옵3값']){
+    // T9 / Lv0 is the unowned/default equipment placeholder, not actual ownership.
+    const tier=Number(String(row[part+'_티어']??'').replace(/,/g,''));
+    if(Number.isFinite(tier)&&tier>9)return true;
+    for(const suffix of ['_레벨','_옵1값','_옵2값','_옵3값']){
       const value=Number(String(row[part+suffix]??'').replace(/,/g,''));
       if(Number.isFinite(value)&&value>0)return true;
     }
