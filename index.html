@@ -5045,8 +5045,7 @@ function applyBlablalinkSyncPayload(p,targetAccount){
       if(reason){applyRejected.push((name||'이름 없음')+' (코드 '+(code||'없음')+') · '+reason);continue;}
       verifiedUpdates.push(u);
     }
-    if(!verifiedUpdates.length)
-      throw new Error('검증을 통과한 니케가 없어 동기화하지 않았습니다. '+applyRejected.slice(0,5).join(' / '));
+
     const claimedNames=Array.isArray(p.ownedNames)?p.ownedNames:[];
     if(claimedNames.length<allUpdates.length)
       applyRejected.push('외부 API 보유 이름 목록 수 불일치');
@@ -5089,6 +5088,10 @@ function applyBlablalinkSyncPayload(p,targetAccount){
         }
       }
     }catch(error){console.warn('[NIKKE GM] sync roster consistency guard unavailable',error);}
+    // A fully verified owned-name roster is sufficient for an ownership-only
+    // synchronization even if every gear/skill detail was unavailable.
+    if(!verifiedUpdates.length&&!ownershipRosterComplete)
+      throw new Error('검증을 통과한 보유 니케 신원이 없어 동기화하지 않았습니다. '+applyRejected.slice(0,5).join(' / '));
     if(applyRejected.length)partialExternal=true;
     p.partial_identification=partialExternal;
     p.unresolved_character_count=(Number(p.unresolved_character_count)||0)+applyRejected.length;
