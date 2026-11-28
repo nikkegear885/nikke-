@@ -320,10 +320,13 @@
         if(requestedAreaId!==null)storePreferredRegion(selectedTargetAccount,url,payload.area_id);
         primary.textContent='동기화 시작';
         status.className='bl-direct-status '+(payload.partial_identification?'warning':'success');
-        status.textContent=(payload.partial_identification?'확인된 니케만 부분 동기화 완료':'장비·스킬 동기화 완료')+' · '+regionLabel(payload.area_id)+' · '+payload.character_count+'명 반영'
+        status.textContent=(payload.partial_identification?(payload.ownership_complete_applied?'보유 목록 동기화 완료(상세 일부 누락)':'확인된 니케만 부분 동기화 완료'):'장비·스킬 동기화 완료')+' · '+regionLabel(payload.area_id)+' · '+payload.character_count+'명 반영'
           +(payload.skipped_character_count?' · 사이트 미등록 '+payload.skipped_character_count+'명 제외 ('+payload.skipped_character_names.slice(0,20).join(', ')+')':'')
           +(Number(payload.unresolved_character_count)>0?' · 식별 불가 '+payload.unresolved_character_count+'명은 기존 데이터 유지 (미갱신: '+(payload.unresolved_character_codes||[]).join(', ')+')':'')
           +' · 기존 싱크로·전초기지 레벨 유지';
+        status.textContent+=payload.ownership_complete_applied
+          ? ' · 미보유 '+payload.auto_unowned_count+'명 자동 표시 (신규 '+payload.new_unowned_count+'명)'
+          : ' · 전체 보유 신원 미확인으로 미보유 자동 판정 보류';
       }catch(error){
         if(error&&error.code==='multiple_areas'&&Array.isArray(error.candidates)&&error.candidates.length>1){
           if(regionSelect){
