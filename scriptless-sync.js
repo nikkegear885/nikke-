@@ -158,7 +158,7 @@
         unresolved.push(describe(name,code,String(err&&err.message||err)));
       }
     }
-    if(!updates.length)throw new Error('동기화 가능한 니케가 없습니다. '+unresolved.concat(skipped).slice(0,5).join(' / ')+' · 기존 기록은 유지됩니다.');
+    if(!updates.length && ownedNames.length!==items.length)throw new Error('동기화 가능한 니케가 없습니다. '+unresolved.concat(skipped).slice(0,5).join(' / ')+' · 기존 기록은 유지됩니다.');
     // Rows with incomplete details were excluded before reaching this point.
     // Apply known rows only and explicitly mark the roster as partial.
     // The apply layer must preserve existing data for unidentified rows.
