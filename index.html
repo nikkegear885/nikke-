@@ -4384,7 +4384,7 @@ html.dark-theme .name-cell-image{
 (function(){
   // Keep the visible build label in sync with the version embedded in this page.
   // Do not redirect/reload the page based on a separately cached VERSION file.
-  var EMBEDDED_VERSION='1.559';
+  var EMBEDDED_VERSION='1.560';
   function applyVersion(){
     var el=document.getElementById('siteVersionCorner');
     if(el) el.textContent='VERSION '+EMBEDDED_VERSION;
@@ -5068,26 +5068,9 @@ function applyBlablalinkSyncPayload(p,targetAccount){
         applyRejected.push('전체 보유 목록 신원 검증 실패 · 미보유 자동 판정 보류');
       }
     }
-    // A full response with an incorrect upstream count must not erase formerly owned
-    // characters when the same public profile and server are synchronized again.
-    try{
-      const priorUrl=localStorage.getItem('nikke_bl_profile_url_'+encodeURIComponent(syncAccount));
-      const priorMeta=JSON.parse(localStorage.getItem('nikkeBlSyncMeta_'+encodeURIComponent(syncAccount))||'null');
-      if(p.profile_url&&priorUrl===p.profile_url&&priorMeta&&
-         Number(priorMeta.areaId)===Number(p.area_id)){
-        const priorOwned=JSON.parse(localStorage.getItem(accountStorageKey(ACCOUNT_SYNCED_OWNED_PREFIX,syncAccount))||'[]');
-        if(Array.isArray(priorOwned)&&priorOwned.length){
-          const incomingNames=new Set((ownershipRosterComplete
-            ? completeOwnedNames
-            : verifiedUpdates.map(u=>canonicalSyncCharacterName(u.name,u.name_code??u.nameCode)))
-            .map(normalizeRosterName));
-          const missing=priorOwned.filter(name=>!incomingNames.has(normalizeRosterName(name)));
-          if(missing.length)ownershipRosterComplete=false;
-          for(const name of missing)
-            applyRejected.push(String(name)+' · 동일 계정의 이전 보유 기록과 불일치하여 기존 정보 유지');
-        }
-      }
-    }catch(error){console.warn('[NIKKE GM] sync roster consistency guard unavailable',error);}
+    // A fully verified current roster is authoritative, even if stale local
+    // ownership history lists characters that are not in this profile/server.
+    // Incomplete API rosters are still protected by ownershipRosterComplete.
     // A fully verified owned-name roster is sufficient for an ownership-only
     // synchronization even if every gear/skill detail was unavailable.
     if(!verifiedUpdates.length&&!ownershipRosterComplete)
@@ -5098,7 +5081,7 @@ function applyBlablalinkSyncPayload(p,targetAccount){
     p.unresolved_character_codes=[...(Array.isArray(p.unresolved_character_codes)?p.unresolved_character_codes:[]),...applyRejected].slice(0,30);
     p.character_count=verifiedUpdates.length;
   }
-  const canApplyFullOwnership=!partialExternal||ownershipRosterComplete;
+  const canApplyFullOwnership=isExternal?ownershipRosterComplete:!partialExternal;
   let matched=0,changed=0,skillDataCount=0,gearDataCount=0;
   const syncedIndices=new Set();
   for(const u of verifiedUpdates){
@@ -6177,7 +6160,12 @@ function hasSavedOwnershipEvidence(row){
 function pruneUnownedMarkersWithOwnedData(){
   if(!Array.isArray(data)||!(unownedCharacters instanceof Set))return;
   const rowsByName=new Map(data.map(row=>[String(row?.['이름']??'').trim(),row]));
-  const next=new Set([...unownedCharacters].filter(name=>!hasSavedOwnershipEvidence(rowsByName.get(String(name).trim()))));
+  // Explicitly saved "미보유" wins over legacy/sample gear and progress values.
+  // Only a confirmed synced-owned marker may invalidate a prior unowned flag.
+  const next=new Set([...unownedCharacters].filter(name=>{
+    const row=rowsByName.get(String(name).trim());
+    return !row || row.__nikkeSyncedOwned!==true;
+  }));
   if(next.size!==unownedCharacters.size){
     unownedCharacters=next;
     try{localStorage.setItem(accountStorageKey(ACCOUNT_UNOWNED_PREFIX,activeAccount),JSON.stringify([...next]));}catch(e){}
