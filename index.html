@@ -4384,7 +4384,7 @@ html.dark-theme .name-cell-image{
 (function(){
   // Keep the visible build label in sync with the version embedded in this page.
   // Do not redirect/reload the page based on a separately cached VERSION file.
-  var EMBEDDED_VERSION='1.563';
+  var EMBEDDED_VERSION='1.564';
   function applyVersion(){
     var el=document.getElementById('siteVersionCorner');
     if(el) el.textContent='VERSION '+EMBEDDED_VERSION;
@@ -5070,11 +5070,20 @@ function applyBlablalinkSyncPayload(p,targetAccount){
       const normalizedNames=canonicalNames.map(normalizeRosterName);
       const identified=new Set(normalizedNames);
       const sourceCount=Number(p.external_character_count);
+      const extraCount=Number(p.external_only_character_count??0);
+      const extraCodes=Array.isArray(p.external_only_codes)?p.external_only_codes:[];
+      const validExtras=Number.isInteger(extraCount)&&extraCount>=0&&
+        extraCodes.length===extraCount&&
+        new Set(extraCodes.map(code=>String(code??'').trim())).size===extraCount&&
+        extraCodes.every(code=>String(code??'').trim())&&
+        extraCount===Number(p.skipped_character_count??0);
       const allVerified=verifiedUpdates.every(u=>identified.has(normalizeRosterName(
         canonicalSyncCharacterName(u.name,u.name_code??u.nameCode))));
       if(Number.isInteger(sourceCount)&&sourceCount>0&&
-         claimedNames.length===sourceCount&&claimedCodes.length===sourceCount&&
-         identified.size===sourceCount&&
+         validExtras&&claimedNames.length>0&&
+         claimedNames.length+extraCount===sourceCount&&
+         claimedCodes.length===claimedNames.length&&
+         identified.size===claimedNames.length&&
          normalizedNames.every(key=>key&&byName.has(key))&&allVerified){
         ownershipRosterComplete=true;
         completeOwnedNames=canonicalNames;
@@ -7480,7 +7489,7 @@ html.dark-theme #outpostPanel .outpost-final-stage-btn{
   object-position:center;
   border-radius:50%;
 }
-</style><script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261128-roster2"></script><script src="profile-import-button.js?v=20261128-roster2"></script><script src="pedia.js?v=1058"></script><script src="wishlist.js?v=3.24"></script><script src="skill-status.js?v=1.16"></script><style id="character-image-column-v004">
+</style><script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261128-ownership3"></script><script src="profile-import-button.js?v=20261128-roster2"></script><script src="pedia.js?v=1058"></script><script src="wishlist.js?v=3.24"></script><script src="skill-status.js?v=1.16"></script><style id="character-image-column-v004">
 /* v1.013: 니케 사진을 이름과 분리된 고정 폭 열로 표시 */
 #characterPanel th[data-column-key="사진"],
 #characterPanel td.character-image-column-cell{
