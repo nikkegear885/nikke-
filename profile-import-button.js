@@ -121,6 +121,9 @@
       '.bl-direct-status.success{color:#2e8765}',
       '.bl-direct-status.error{color:#bd5e62}',
        '.bl-direct-status.warning{color:#bb852b}',
+      '.bl-direct-alternate{display:block;width:100%;margin:10px 0 0;padding:12px;border:1px solid #168f79;border-radius:9px;background:#e8f7f1;color:#13654f;font-size:12px;font-weight:900;cursor:pointer}',
+      '.bl-direct-alternate:disabled{opacity:.55;cursor:not-allowed}',
+      'html.dark-theme .bl-direct-alternate{background:#173b31;color:#b0ecd7;border-color:#297f6b}',
       '.bl-direct-region-picker{margin-top:12px;padding:11px;border:1px solid #d8b46e;border-radius:9px;background:#fff8e9}',
       '.bl-direct-region-picker[hidden]{display:none!important}',
       'html.dark-theme .bl-direct-region-picker{border-color:#755a2e;background:#2a2114}',
@@ -179,7 +182,7 @@
             '<button type="button" class="bl-direct-account" data-slot="1"><b id="blDirectA2">계정2</b><span>이 계정에 동기화</span></button>' +
           '</div>' +
           '<div style="margin-top:6px;font-size:10px;color:#71828f;text-align:center">계정명은 우측 톱니 아이콘을 눌러 변경가능합니다</div>' +
-          '<div class="bl-direct-note" style="margin-top:8px">공개 프로필 URL 동기화는 서버의 공용 서비스 세션이 정상일 때만 작동합니다.</div>' +
+          '<div class="bl-direct-note" style="margin-top:8px">기존 API 인증이 만료되면 아래 임시 대체 API로 시도할 수 있습니다. 외부 API는 별도 운영되므로 실시간 이용 가능 여부에 따라 실패할 수 있습니다.</div>' +
           '<div class="bl-direct-region-picker" id="blDirectRegionPicker">' +
             '<label class="bl-direct-region-label" for="blDirectRegionSelect">서버 선택 (자동 확인 실패 시 직접 선택)</label>' +
             '<select class="bl-direct-region-select" id="blDirectRegionSelect">'+DEFAULT_REGION_OPTIONS+'</select>' +
@@ -189,6 +192,8 @@
             '<button type="button" class="bl-direct-primary">동기화 시작</button>' +
             '<button type="button" class="bl-direct-secondary">닫기</button>' +
           '</div>' +
+          '<button type="button" class="bl-direct-alternate">임시 동기화 · 대체 API로 시도</button>' +
+          '<div class="bl-direct-note" style="margin-top:5px">임시 대체 API에는 공개 프로필 ID만 전달합니다. 최초 이용 시 별도 동의를 요청합니다. 비밀번호·쿠키·토큰은 전송하지 않습니다. 오버로드 옵션은 조회되지 않을 수 있습니다.</div>' +
           '<button type="button" class="bl-direct-check">서비스 세션 유효성 확인 · 계정 데이터 변경 없음</button>' +
           '<div class="bl-direct-status" id="blDirectStatus"></div>' +
           '<div class="bl-direct-note">비밀번호·Cookie·game_token은 이 사이트에 입력하지 않습니다. 사이트의 동기화 서버가 별도 서비스 세션으로 공개 프로필을 조회합니다.</div>' +
@@ -345,9 +350,86 @@
         }
         status.className='bl-direct-status error';
         status.textContent=text(error&&error.message||error||'외부 API 동기화에 실패했습니다. 기존 데이터는 유지됩니다.');
+        if(error&&error.code==='provider_auth_expired')
+          status.textContent+=' 아래 [임시 동기화 · 대체 API로 시도] 버튼을 이용해 주세요.';
       }finally{
         working=false;
         primary.disabled=false;
+      }
+    });
+
+    overlay.querySelector('.bl-direct-alternate').addEventListener('click', async function(){
+      if(working)return;
+      var status=overlay.querySelector('#blDirectStatus');
+      var input=overlay.querySelector('#blDirectUrl');
+      var button=overlay.querySelector('.bl-direct-alternate');
+      var primary=overlay.querySelector('.bl-direct-primary');
+      var regionSelect=overlay.querySelector('#blDirectRegionSelect');
+      var adapter=window.__NIKKE_GM_EXTERNAL_SYNC__;
+      var account=targetAccount||getAccounts()[0]||'계정1';
+      var url;
+      try{url=validateProfileUrl(input.value.trim());}
+      catch(error){status.className='bl-direct-status error';status.textContent=text(error?.message||error);return;}
+      if(!adapter||typeof adapter.getRoster!=='function'){
+        status.className='bl-direct-status error';
+        status.textContent='임시 동기화 모듈을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.';
+        return;
+      }
+      // The alternate provider is independently operated. Obtain consent before sending openid.
+      if(!adapter.allowExternalRequest()){
+        status.className='bl-direct-status warning';
+        status.textContent='외부 API 이용에 동의하지 않아 계정 데이터를 변경하지 않았습니다.';
+        return;
+      }
+      working=true;button.disabled=true;primary.disabled=true;
+      status.className='bl-direct-status';
+      status.textContent='임시 대체 API로 서버별 보유 목록을 조회하는 중…';
+      try{
+        var raw=await adapter.getRoster(url);
+        var candidates=adapter.candidates(raw);
+        var areaText=String(regionSelect?.value||'').trim();
+        var area=areaText?Number(areaText):null;
+        if(area===null&&candidates.length>1){
+          var remembered=preferredRegion(account,url);
+          if(candidates.some(x=>x.area_id===remembered))area=remembered;
+          else{
+            if(regionSelect){
+              regionSelect.innerHTML='<option value="">지역 선택…</option>';
+              candidates.forEach(x=>{
+                var opt=document.createElement('option');
+                opt.value=String(x.area_id);
+                opt.textContent=regionLabel(x.area_id)+' · '+x.character_count+'명';
+                regionSelect.appendChild(opt);
+              });
+              regionSelect.focus();
+            }
+            throw new Error('여러 서버에서 니케가 확인됐습니다. 실제 플레이하는 서버를 선택한 뒤 임시 동기화를 다시 눌러 주세요.');
+          }
+        }
+        if(area===null&&candidates.length===1)area=candidates[0].area_id;
+        if(!candidates.some(x=>x.area_id===area))
+          throw new Error('선택한 서버에 보유 니케가 확인되지 않았습니다. 서버 선택을 확인해 주세요.');
+        status.textContent='보유 목록과 장비·스킬 정보의 신뢰성을 검증하는 중…';
+        var payload=adapter.convert(raw,area,null);
+        payload.profile_url=url;
+        payload.external_provider='임시 대체 API';
+        var apply=window.__NIKKE_GM_APPLY_SYNC__;
+        if(typeof apply!=='function')throw new Error('사이트 계정 동기화 모듈이 없습니다.');
+        apply(payload,account);
+        try{localStorage.setItem('nikke_bl_profile_url_'+encodeURIComponent(account),url);}catch(_){}
+        storePreferredRegion(account,url,area);
+        status.className='bl-direct-status '+(payload.ownership_complete_applied?'success':'warning');
+        status.textContent='임시 대체 API 동기화 완료 · '+regionLabel(area)
+          +' · 보유 '+payload.ownedNames.length+'명 확인'
+          +(payload.ownership_complete_applied
+            ?' · 미보유 '+payload.auto_unowned_count+'명 자동 표시 (신규 '+payload.new_unowned_count+'명)'
+            :' · 일부 캐릭터 식별 불가: 기존 보유 기록 보호, 미보유 자동 판정 보류')
+          +' · 미제공 오버로드 옵션은 기존 값 유지';
+      }catch(error){
+        status.className='bl-direct-status error';
+        status.textContent=text(error?.message||error||'임시 동기화 실패 · 기존 기록 유지');
+      }finally{
+        working=false;button.disabled=false;primary.disabled=false;
       }
     });
 
