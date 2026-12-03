@@ -4384,7 +4384,7 @@ html.dark-theme .name-cell-image{
 (function(){
   // Keep the visible build label in sync with the version embedded in this page.
   // Do not redirect/reload the page based on a separately cached VERSION file.
-  var EMBEDDED_VERSION='1.565';
+  var EMBEDDED_VERSION='1.566';
   function applyVersion(){
     var el=document.getElementById('siteVersionCorner');
     if(el) el.textContent='VERSION '+EMBEDDED_VERSION;
@@ -5134,6 +5134,13 @@ function applyBlablalinkSyncPayload(p,targetAccount){
           if(r[valueKey]!==optionValue){r[valueKey]=optionValue;changed++}
         }
         hasGearData=true;
+      }else if(p.sync_type==='alternate_external_roster' && raw?.knownEmpty===true){
+        // A confirmed empty slot may clear old gear, but unknown slots may not.
+        if(String(r[part+'_기업장비']??'')!==''){r[part+'_기업장비']='';changed++}
+        for(const key of [part+'_옵1',part+'_옵1값',part+'_옵2',part+'_옵2값',part+'_옵3',part+'_옵3값']){
+          if(r[key]!==null){r[key]=null;changed++}
+        }
+        hasGearData=true;
       }else if(rawCorp){
         hasGearData=true;
         const key=part+'_기업장비';
@@ -5188,6 +5195,8 @@ function applyBlablalinkSyncPayload(p,targetAccount){
     let hasSkillData=false;
     for(const [key,rawSkill] of skillValues){
       if(rawSkill===undefined || rawSkill===null || rawSkill===''){
+        // Backup provider may omit skills even when the character is confirmed owned.
+        if(p.sync_type==='alternate_external_roster')continue;
         if(r[key]!==null){r[key]=null;changed++}
         continue;
       }
@@ -7489,7 +7498,7 @@ html.dark-theme #outpostPanel .outpost-final-stage-btn{
   object-position:center;
   border-radius:50%;
 }
-</style><script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261203-provider-auth1"></script><script src="profile-import-button.js?v=20261128-roster2"></script><script src="pedia.js?v=1058"></script><script src="wishlist.js?v=3.24"></script><script src="skill-status.js?v=1.16"></script><style id="character-image-column-v004">
+</style><script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261203-provider-auth1"></script><script src="external-sync-adapter.js?v=20261203-alt1"></script><script src="profile-import-button.js?v=20261203-alt1"></script><script src="pedia.js?v=1058"></script><script src="wishlist.js?v=3.24"></script><script src="skill-status.js?v=1.16"></script><style id="character-image-column-v004">
 /* v1.013: 니케 사진을 이름과 분리된 고정 폭 열로 표시 */
 #characterPanel th[data-column-key="사진"],
 #characterPanel td.character-image-column-cell{
