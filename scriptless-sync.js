@@ -206,12 +206,6 @@
         var detail=String(body.error||body.message||'').slice(0,160);
         if(response.status===404 && body.reason==='private')throw new Error('공개 프로필에서 보유 니케 목록이 비공개 상태입니다.');
         if(response.status===429)throw new Error('외부 API 조회 제한입니다. 잠시 후 다시 시도해 주세요.');
-        if((response.status===502||response.status===503) &&
-           /inner token is invalid|BLA_[^ ]* credentials expired|blabla credentials not configured|ret=11002/i.test(detail)){
-          var expired=new Error('외부 NIKKE API 운영자의 BlaBlaLink 조회용 인증이 만료되었습니다 (ret=11002). API 운영자가 서비스 인증을 갱신해야 합니다. 서버 수동 선택이나 내 계정 재로그인으로 해결되지 않습니다. 기존 데이터는 유지됩니다.');
-          expired.code='provider_auth_expired';
-          throw expired;
-        }
         if(response.status===502 || response.status===503)throw new Error('외부 API의 조회 계정 인증 또는 연결에 문제가 있습니다. '+detail);
         throw new Error('외부 API HTTP '+response.status+(detail?' · '+detail:''));
       }
@@ -241,8 +235,6 @@
     try{
       response=await requestJson(BASE+'/api/user/'+encodeURIComponent(id)+'/roster');
     }catch(err){
-      // A server choice cannot repair expired provider credentials.
-      if(err&&err.code==='provider_auth_expired')throw err;
       throw new Error('서버 자동 확인에 실패했습니다. 외부 API 조회 오류: '+String(err&&err.message||err)+'. 서버를 직접 선택해 다시 시도할 수 있습니다.');
     }
     if(!response||!Array.isArray(response.areas))

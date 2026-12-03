@@ -4384,7 +4384,7 @@ html.dark-theme .name-cell-image{
 (function(){
   // Keep the visible build label in sync with the version embedded in this page.
   // Do not redirect/reload the page based on a separately cached VERSION file.
-  var EMBEDDED_VERSION='1.567';
+  var EMBEDDED_VERSION='1.564';
   function applyVersion(){
     var el=document.getElementById('siteVersionCorner');
     if(el) el.textContent='VERSION '+EMBEDDED_VERSION;
@@ -4990,7 +4990,7 @@ function startBlablalinkSync(targetAccount){
   blSyncTimer=setInterval(()=>{
     try{
       if(blSyncPopup.closed){clearInterval(blSyncTimer);blSyncTimer=null;return}
-      blSyncPopup.postMessage({type:'NIKKE_GM_BL_PING',token:blSyncToken,targetOrigin:BL_SYNC_SITE_ORIGIN},'https://www.blablalink.com');
+      blSyncPopup.postMessage({type:'NIKKE_GM_BL_PING',token:blSyncToken,targetOrigin:BL_SYNC_SITE_ORIGIN},'*');
     }catch(_){}
   },700);
   setTimeout(()=>{if(blSyncTimer){clearInterval(blSyncTimer);blSyncTimer=null}},120000);
@@ -5020,41 +5020,9 @@ function applyBlablalinkSyncPayload(p,targetAccount){
   const normalizeRosterName=name=>String(name??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
   const byName=new Map(targetData.map((r,i)=>[normalizeRosterName(r?.['이름']),i]));
   const isExternal=p.sync_type==='scriptless_external';
-  const isAlternate=p.sync_type==='alternate_external_roster';
-  const isPersonal=p.sync_type==='personal_official';
-  let partialExternal=(isExternal||isAlternate||isPersonal)&&(p.partial_identification===true||
+  let partialExternal=isExternal&&(p.partial_identification===true||
     Number(p.skipped_character_count)>0||Number(p.unresolved_character_count)>0||
     (Number(p.external_character_count)>0&&Number(p.external_character_count)>Number(p.character_count)));
-  // A personal official-site query is a complete roster only when full
-  // ownership was verified, never when the provider used details-only fallback.
-  if(isPersonal){
-    const names=Array.isArray(p.ownedNames)?p.ownedNames:[];
-    const codes=Array.isArray(p.ownedCodes)?p.ownedCodes:[];
-    const count=Number(p.characterCount??p.character_count);
-    const norm=name=>String(name??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
-    const validSet=new Set(targetData.map(r=>norm(r?.['이름'])));
-    if(p.owned_roster_complete!==true||!Number.isInteger(count)||count<=0||
-       names.length!==count||codes.length!==count||
-       new Set(codes.map(code=>String(code??'').trim())).size!==count||
-       names.some(name=>!validSet.has(norm(name)))){
-      partialExternal=true;
-    }
-  }
-  // Never trust an abbreviated fallback roster for global first-sync unowned clearing.
-  if(isAlternate){
-    const count=Number(p.external_character_count);
-    const known=Array.isArray(p.ownedNames)?p.ownedNames:[];
-    const codes=Array.isArray(p.ownedCodes)?p.ownedCodes:[];
-    const unknown=Number(p.unresolved_character_count);
-    const norm=name=>String(name??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
-    const allowed=new Set(targetData.map(r=>norm(r?.['이름'])));
-    if(!Number.isInteger(count)||count<=0||
-       !Number.isInteger(unknown)||unknown<0||
-       known.length!==codes.length||known.length+unknown!==count||
-       new Set(codes.map(c=>String(c??'').trim())).size!==codes.length||
-       known.some(name=>!allowed.has(norm(name))))
-      partialExternal=true;
-  }
   let verifiedUpdates=Array.isArray(p.updates)?p.updates:[];
   const applyRejected=[];
   // A complete list of identities is independent of complete equipment/skill data.
@@ -5166,13 +5134,6 @@ function applyBlablalinkSyncPayload(p,targetAccount){
           if(r[valueKey]!==optionValue){r[valueKey]=optionValue;changed++}
         }
         hasGearData=true;
-      }else if(p.sync_type==='alternate_external_roster' && raw?.knownEmpty===true){
-        // A confirmed empty slot may clear old gear, but unknown slots may not.
-        if(String(r[part+'_기업장비']??'')!==''){r[part+'_기업장비']='';changed++}
-        for(const key of [part+'_옵1',part+'_옵1값',part+'_옵2',part+'_옵2값',part+'_옵3',part+'_옵3값']){
-          if(r[key]!==null){r[key]=null;changed++}
-        }
-        hasGearData=true;
       }else if(rawCorp){
         hasGearData=true;
         const key=part+'_기업장비';
@@ -5227,8 +5188,6 @@ function applyBlablalinkSyncPayload(p,targetAccount){
     let hasSkillData=false;
     for(const [key,rawSkill] of skillValues){
       if(rawSkill===undefined || rawSkill===null || rawSkill===''){
-        // Backup provider may omit skills even when the character is confirmed owned.
-        if(p.sync_type==='alternate_external_roster'||p.sync_type==='personal_official')continue;
         if(r[key]!==null){r[key]=null;changed++}
         continue;
       }
@@ -7278,7 +7237,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSoleRew
       <ol class="blsync-steps">
         <li><a class="blsync-link" href="https://www.tampermonkey.net/" target="_blank" rel="noopener"><b>Tampermonkey 확장프로그램을 추가합니다</b></a> (링크에서 초록색 Get from Store 클릭 후 추가)</li>
         <li>브라우저 오른쪽 위 Tampermonkey를 우클릭 &gt; [확장 관리] &gt; [사용자 스크립트 허용] 체크</li>
-        <li><a class="blsync-link" href="https://raw.githubusercontent.com/nikkegear885/nikke-/main/blablalink-sync.user.js" target="_blank" rel="noopener"><b>NIKKE Gear Manager 동기화 스크립트 설치</b></a></li>
+        <li><a class="blsync-link" href="https://raw.githubusercontent.com/nikkegear885/nikke-/main/blablalink-sync-v1.0.29.user.js" target="_blank" rel="noopener"><b>NIKKE Gear Manager 동기화 스크립트 설치</b></a></li>
         <li>원하는 계정 번호 계정 동기화 버튼 클릭(BlablaLink 로그인 후 다시 동기화 버튼 클릭)</li>
         <li>해당 계정의 장비가 반영되었는지 확인</li>
         <li>실제 인게임에서 기업장비를 아무 니케에게 장착 (미 장착된 기업장비는 확인 불가)</li>
@@ -7530,7 +7489,7 @@ html.dark-theme #outpostPanel .outpost-final-stage-btn{
   object-position:center;
   border-radius:50%;
 }
-</style><script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261203-provider-auth1"></script><script src="external-sync-adapter.js?v=20261203-alt1"></script><script src="profile-import-button.js?v=20261203-personal1"></script><script src="pedia.js?v=1058"></script><script src="wishlist.js?v=3.24"></script><script src="skill-status.js?v=1.16"></script><style id="character-image-column-v004">
+</style><script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261128-ownership3"></script><script src="profile-import-button.js?v=20261128-roster2"></script><script src="pedia.js?v=1058"></script><script src="wishlist.js?v=3.24"></script><script src="skill-status.js?v=1.16"></script><style id="character-image-column-v004">
 /* v1.013: 니케 사진을 이름과 분리된 고정 폭 열로 표시 */
 #characterPanel th[data-column-key="사진"],
 #characterPanel td.character-image-column-cell{
