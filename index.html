@@ -5020,9 +5020,25 @@ function applyBlablalinkSyncPayload(p,targetAccount){
   const normalizeRosterName=name=>String(name??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
   const byName=new Map(targetData.map((r,i)=>[normalizeRosterName(r?.['이름']),i]));
   const isExternal=p.sync_type==='scriptless_external';
-  let partialExternal=isExternal&&(p.partial_identification===true||
+  const isAlternate=p.sync_type==='alternate_external_roster';
+  let partialExternal=(isExternal||isAlternate)&&(p.partial_identification===true||
     Number(p.skipped_character_count)>0||Number(p.unresolved_character_count)>0||
     (Number(p.external_character_count)>0&&Number(p.external_character_count)>Number(p.character_count)));
+  // Never trust an abbreviated fallback roster for global first-sync unowned clearing.
+  if(isAlternate){
+    const count=Number(p.external_character_count);
+    const known=Array.isArray(p.ownedNames)?p.ownedNames:[];
+    const codes=Array.isArray(p.ownedCodes)?p.ownedCodes:[];
+    const unknown=Number(p.unresolved_character_count);
+    const norm=name=>String(name??'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+    const allowed=new Set(targetData.map(r=>norm(r?.['이름'])));
+    if(!Number.isInteger(count)||count<=0||
+       !Number.isInteger(unknown)||unknown<0||
+       known.length!==codes.length||known.length+unknown!==count||
+       new Set(codes.map(c=>String(c??'').trim())).size!==codes.length||
+       known.some(name=>!allowed.has(norm(name))))
+      partialExternal=true;
+  }
   let verifiedUpdates=Array.isArray(p.updates)?p.updates:[];
   const applyRejected=[];
   // A complete list of identities is independent of complete equipment/skill data.
