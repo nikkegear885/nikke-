@@ -68,6 +68,10 @@
     var x=Number(v);
     return v===null||v===undefined||v===''||!Number.isFinite(x)?null:x;
   }
+  function combatPower(v){
+    if(typeof v==='string' && /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(v.trim()))v=Number(v.trim().replace(/,/g,''));
+    return Number.isSafeInteger(v)&&v>0?v:null;
+  }
   function safeSkill(v){
     var n=num(v);
     return n===null?null:Math.max(0,Math.min(10,Math.floor(n)));
@@ -101,7 +105,7 @@
   }
   function convert(items){
     if(!Array.isArray(items)||items.length===0)throw new Error('외부 API에서 보유 니케 목록을 받지 못했습니다. 프로필 공개 설정을 확인해 주세요.');
-    var updates=[],ownedNames=[],ownedCodes=[],seen=new Set(),details=0,unresolved=[],skipped=[],externalOnly=[];
+    var updates=[],ownedNames=[],ownedCodes=[],combatPowers=[],seen=new Set(),details=0,unresolved=[],skipped=[],externalOnly=[];
     var codeCounts=new Map(),nameCounts=new Map();
     var keyFor=function(v){return String(v||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');};
     for(var record of items){
@@ -161,6 +165,9 @@
       // Keep a full verified ownership roster separate from detail updates.
       ownedNames.push(name);
       ownedCodes.push(code);
+      // Combat is a roster field, independent of gear/skill detail completeness.
+      var combat=combatPower(n.combat);
+      if(combat!==null)combatPowers.push({name:name,name_code:code,combat:combat});
       try{
       if(!n.equipment||typeof n.equipment!=='object')throw new Error('장비 상세 정보가 누락되어 동기화를 중단했습니다.');
       var parts={};
@@ -193,7 +200,7 @@
       external_only_character_count:externalOnly.length,
       external_only_codes:externalOnly,
       partial_identification:unresolved.length>0||skipped.length>0,unresolved_character_count:unresolved.length,unresolved_character_codes:unresolved.slice(0,20),
-      detail_count:details,detailCount:details,ownedNames:ownedNames,ownedCodes:ownedCodes,updates:updates};
+      detail_count:details,detailCount:details,ownedNames:ownedNames,ownedCodes:ownedCodes,combatPowers:combatPowers,updates:updates};
   }
 
   async function requestJsonOnce(url){
