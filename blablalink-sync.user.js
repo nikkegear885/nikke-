@@ -2,9 +2,9 @@
 
 // @name         NIKKE Gear Manager - BlablaLink 자동 장비 동기화
 // @namespace    https://nikkegear885.github.io/nikke-/
-// @version      1.0.31
-// @updateURL    https://raw.githubusercontent.com/nikkegear885/nikke-/main/blablalink-sync-v1.0.29.user.js
-// @downloadURL  https://raw.githubusercontent.com/nikkegear885/nikke-/main/blablalink-sync-v1.0.29.user.js
+// @version      1.0.32
+// @updateURL    https://raw.githubusercontent.com/nikkegear885/nikke-/main/blablalink-sync.user.js
+// @downloadURL  https://raw.githubusercontent.com/nikkegear885/nikke-/main/blablalink-sync.user.js
 // @description  로그인된 BlablaLink 세션에서 NIKKE 보유·돌파·코강·장비 현황을 NIKKE Gear Manager로 전송합니다.
 // @author       NIKKE Gear Manager
 // @match        https://*.blablalink.com/*
@@ -533,9 +533,16 @@
       const ownedNames = Array.from(new Set(ownedCodes
         .map(code => String(BUILTIN_NAME_CODES[code] || state.codeToName.get(code) || '').trim())
         .filter(Boolean)));
+      // A details-only fallback is NOT a complete roster. A source roster with
+      // unknown codes must not mark previously owned characters as unowned.
+      const unknownCodes = ownedCodes.filter(code =>
+        !String(BUILTIN_NAME_CODES[code] || state.codeToName.get(code) || '').trim());
+      const rosterComplete = !detailsOnlyFallback &&
+        ownedCodes.length>0 && unknownCodes.length===0 &&
+        ownedCodes.length===chars.length && unresolved.length===0;
       const actualCharacterCount = detailsOnlyFallback
         ? new Set(details.map(char => String(char?.name_code ?? '')).filter(Boolean)).size
-        : codes.length;
+        : ownedCodes.length;
 
       if(sourceWindow && sourceWindow.postMessage){
         sourceWindow.postMessage({
@@ -543,6 +550,10 @@
           token,
           payload:{
             ok:true,
+            sync_type:'personal_official',
+            partial_identification:!rosterComplete,
+            owned_roster_complete:rosterComplete,
+            unresolved_character_count:unknownCodes.length+unresolved.length,
             nickname:state.nickname,
             areaId:state.areaId,
             characterCount:actualCharacterCount,
@@ -572,8 +583,16 @@
 
   window.addEventListener('message', e => {
     const d = e?.data;
-    if(!d || d.type !== 'NIKKE_GM_BL_HELLO') return;
-    if(e.origin !== TARGET_ORIGIN) return;
+    if(!d || e.origin !== TARGET_ORIGIN) return;
+    if(d.type==='NIKKE_GM_BL_PING'){
+      // The manager may reconnect to a previously open browser tab. Re-announce
+      // readiness without reading credentials or starting a duplicate sync.
+      if(e.source===window.opener){
+        try{e.source.postMessage({type:'NIKKE_GM_BL_READY'}, TARGET_ORIGIN);}catch(_){}
+      }
+      return;
+    }
+    if(d.type !== 'NIKKE_GM_BL_HELLO') return;
     state.pendingToken = String(d.token || '');
     if(!state.pendingToken || !e.source) return;
     runSync(state.pendingToken, e.source);
