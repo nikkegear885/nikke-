@@ -4384,7 +4384,7 @@ html.dark-theme .name-cell-image{
 (function(){
   // Keep the visible build label in sync with the version embedded in this page.
   // Do not redirect/reload the page based on a separately cached VERSION file.
-  var EMBEDDED_VERSION='1.564';
+  var EMBEDDED_VERSION='1.587';
   function applyVersion(){
     var el=document.getElementById('siteVersionCorner');
     if(el) el.textContent='VERSION '+EMBEDDED_VERSION;
@@ -4628,7 +4628,7 @@ html.dark-theme #dropRatePanel > .drop-rate-wrap > .drop-rate-head{
 <div class="site-version-corner" id="siteVersionCorner">VERSION 1.543</div><div class="sidebar-hitarea" id="sidebarHitarea" aria-label="메뉴 열기" title="왼쪽 메뉴 열기"></div><button type="button" id="sidebarTopToggle" aria-label="메뉴 열기" title="메뉴 열기" aria-expanded="false"><span aria-hidden="true">☰</span></button>
 <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 <div class="app"><aside class="sidebar" id="sidebar"><div class="brand"><div class="logo"><img src="assets/nikke-manager-icon.webp?v=0438" alt="니케 장비관리 아이콘"></div><div><h1>니케 장비관리</h1></div></div><div class="nav"><button type="button" class="active main-view-nav" data-view="characters" onclick="switchMainView('characters')">니케 장비 현황</button><button type="button" class="main-view-nav" data-view="outpost" onclick="switchMainView('outpost')">전초기지 생산량</button><button type="button" class="main-view-nav" data-view="syncro" onclick="switchMainView('syncro')">싱크로 레벨업 계산기</button><button type="button" class="main-view-nav" data-view="sole" onclick="switchMainView('sole')">솔레점수기록</button></div><div class="section" style="font-size:11px;color:#6f7b96;line-height:1.6">현재는 니케 관리 기능을 제공합니다.<br>다른 관리 기능은 설정 메뉴에서 사용할 수 있습니다.</div></aside>
-<main class="main"><div class="topbar"><div><div class="eyebrow">NIKKE / INVENTORY</div><h2 id="pageTitle">니케 장비 현황</h2></div><div class="actions account-switcher"><button type="button" class="btn blsync-top-btn" onclick="openBlablalinkSyncGuide()"><svg class="sync-button-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.13-3.36L23 10M1 14l5.36 4.36A9 9 0 0 0 20.49 15"></path></svg><span>계정 동기화</span><svg class="sync-button-chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button><a href="https://gall.dcinside.com/mgallery/board/view?id=gov&no=5496829" id="siteHelpTopButton" class="bl-direct-site-help" target="_blank" rel="noopener noreferrer" aria-label="사이트 이용법 (새 탭에서 열기)" title="사이트 이용법 링크 열기">사이트 이용법</a><button type="button" class="theme-toggle-btn" id="themeToggleBtn" aria-label="어두운 화면으로 보기" title="어두운 화면으로 보기" onclick="toggleDarkTheme()">☀️</button><button type="button" class="btn account-switch-btn active" data-account="계정1" onclick="switchAccount(ACCOUNTS[0])">계정1</button><button type="button" class="btn account-switch-btn" data-account="계정2" onclick="switchAccount(ACCOUNTS[1])">계정2</button><div class="settings-wrap"><button type="button" class="settings-btn" id="settingsBtn" aria-label="설정" title="설정" onclick="toggleSettingsMenu(event)">⚙</button></div></div></div><section id="syncroPanel" hidden aria-label="싱크로 레벨업 계산기"><iframe id="syncroIframe" src="./syncro-calculator.html?v=1546" title="싱크로 레벨업 계산기" loading="lazy"></iframe></section><div class="settings-popover" id="settingsPopover" hidden>
+<main class="main"><div class="topbar"><div><div class="eyebrow">NIKKE / INVENTORY</div><h2 id="pageTitle">니케 장비 현황</h2></div><div class="actions account-switcher"><button type="button" class="btn blsync-top-btn" onclick="window.openPrivateSyncModal()"><svg class="sync-button-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.13-3.36L23 10M1 14l5.36 4.36A9 9 0 0 0 20.49 15"></path></svg><span>계정 동기화</span><svg class="sync-button-chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button><a href="https://gall.dcinside.com/mgallery/board/view?id=gov&no=5496829" id="siteHelpTopButton" class="bl-direct-site-help" target="_blank" rel="noopener noreferrer" aria-label="사이트 이용법 (새 탭에서 열기)" title="사이트 이용법 링크 열기">사이트 이용법</a><button type="button" class="theme-toggle-btn" id="themeToggleBtn" aria-label="어두운 화면으로 보기" title="어두운 화면으로 보기" onclick="toggleDarkTheme()">☀️</button><button type="button" class="btn account-switch-btn active" data-account="계정1" onclick="switchAccount(ACCOUNTS[0])">계정1</button><button type="button" class="btn account-switch-btn" data-account="계정2" onclick="switchAccount(ACCOUNTS[1])">계정2</button><div class="settings-wrap"><button type="button" class="settings-btn" id="settingsBtn" aria-label="설정" title="설정" onclick="toggleSettingsMenu(event)">⚙</button></div></div></div><section id="syncroPanel" hidden aria-label="싱크로 레벨업 계산기"><iframe id="syncroIframe" src="./syncro-calculator.html?v=1581" title="싱크로 레벨업 계산기" loading="lazy"></iframe></section><div class="settings-popover" id="settingsPopover" hidden>
   <h4>설정 · 데이터</h4>
   <div class="settings-section-title">계정 이름</div>
   <div class="account-name-editor">
@@ -4688,9 +4688,13 @@ const RAW = [{"이름":"신데렐라","전투력":497244,"협투력":55209,"속�
  * skills and breakthroughs; sample-account values must not be copied.
  */
 const NIKKE_NEW_ROSTER_META=[
-  {이름:'마리안 : 퀸',기업:'필그림',클래스:'화력형',속성:'작열',버스트:'버스트3',무기:'MG'},
-  {이름:'라푼젤 : 생츄어리',기업:'필그림',클래스:'지원형',속성:'작열',버스트:'버스트2',무기:'RL'},
-  {이름:'홍련 : 신살',기업:'필그림',클래스:'화력형',속성:'작열',버스트:'버스트3',무기:'AR'},
+  {이름:'스카이',희귀도:'SSR',기업:'엘리시온',클래스:'지원형',속성:'철갑',버스트:'버스트1',무기:'SR'},
+  {이름:'브래디 : 산타 슈톨렌',희귀도:'SSR',기업:'테트라',클래스:'화력형',속성:'풍압',버스트:'버스트2',무기:'SR'},
+  {이름:'키리 : 블라인드 루돌프',희귀도:'SSR',기업:'엘리시온',클래스:'화력형',속성:'풍압',버스트:'버스트3',무기:'MG'},
+
+  {이름:'마리안 : 퀸',희귀도:'SSR',기업:'필그림',클래스:'화력형',속성:'작열',버스트:'버스트3',무기:'MG'},
+  {이름:'라푼젤 : 생츄어리',희귀도:'SSR',기업:'필그림',클래스:'지원형',속성:'작열',버스트:'버스트2',무기:'RL'},
+  {이름:'홍련 : 신살',희귀도:'SSR',기업:'필그림',클래스:'화력형',속성:'작열',버스트:'버스트3',무기:'AR'},
   {이름:'2B',기업:'어브노멀',클래스:'방어형',속성:'작열',버스트:'버스트3',무기:''},
   {이름:'네온 : 블루 오션',기업:'엘리시온',클래스:'화력형',속성:'수냉',버스트:'버스트3',무기:''},
   {이름:'람',기업:'어브노멀',클래스:'방어형',속성:'풍압',버스트:'버스트1',무기:''},
@@ -4877,7 +4881,7 @@ async function loadNikkePediaImages(){
   if(NIKKE_PEDIA_IMAGES_LOADED)return;
   NIKKE_PEDIA_IMAGES_LOADED=true;
   try{
-    const res=await fetch('assets/nikke-pedia-master.json?v=1050',{cache:'no-store'});
+    const res=await fetch('assets/nikke-pedia-master.json?v=1581',{cache:'no-store'});
     if(!res.ok)throw new Error('pedia http '+res.status);
     const list=await res.json();
     if(!Array.isArray(list))throw new Error('invalid pedia data');
@@ -7132,6 +7136,27 @@ function switchAccount(account){
 document.getElementById('search').addEventListener('input',renderTable);document.getElementById('drawer').addEventListener('click',e=>{if(e.target.id==='drawer')closeDrawer()});switchMainView('characters');renderHeader();renderTable();loadNikkePediaImages();updateHideTargetButtons();updateUnusedViewButton();updateUnownedViewButton();updateCompletionFilterUI();updateDetailColumnButton();updateAccountButtons();
 
 
+window.__NIKKE_TEST_SYNC_ACCOUNTS__=()=>({names:ACCOUNTS.slice(),active:activeAccount});
+// Unvisited secondary accounts have no legacy migration source. Supply a read-only catalog baseline.
+window.__NIKKE_TEST_FRESH_SYNC_ROWS__=account=>{
+ if(!ACCOUNTS.includes(account))return null;
+ if(account===ACCOUNTS[0]&&localStorage.getItem(accountStorageKey(ACCOUNT_STORAGE_PREFIX,account))===null)return null;
+ return createFreshAccountData();
+};
+window.__NIKKE_TEST_SYNC_REFRESH__=account=>{
+ if(account!==activeAccount)return;
+ const raw=localStorage.getItem(accountStorageKey(ACCOUNT_STORAGE_PREFIX,account));
+ const saved=JSON.parse(raw||'null');
+ if(!Array.isArray(saved)&&!(raw===null&&ACCOUNTS.includes(account)&&account!==ACCOUNTS[0]))throw Error('저장 데이터 없음');
+ // Refresh in-memory rows without re-saving or changing the backup comparison keys.
+ data=raw===null?createFreshAccountData():normalizeAccountData(saved,account);
+ unownedCharacters=loadAccountUnowned(account);
+ closeDrawer();closeQuickGearEditor();closeHeaderFilter();closeCompletionFilter();
+ renderHeader();renderTable();updateUnusedViewButton();updateUnownedViewButton();updateCompletionFilterUI();updateDetailColumnButton();
+ if(typeof window.renderWishlist==='function'&&document.body.classList.contains('wishlist-view'))window.renderWishlist();
+ if(document.body.classList.contains('skill-status-view'))window.__NIKKE_GM_REFRESH_SKILL_STATUS__?.(account);
+};
+
 function openExcludeCharacterModal(){const m=document.getElementById('excludeModal');if(!m)return;m.hidden=false;const q=document.getElementById('excludeSearch');if(q){q.value='';setTimeout(()=>q.focus(),0)}renderExcludeCharacterList();}
 function closeExcludeCharacterModal(){const m=document.getElementById('excludeModal');if(m)m.hidden=true;}
 function renderExcludeCharacterList(){const list=document.getElementById('excludeList');const q=(document.getElementById('excludeSearch')?.value||'').trim().toLowerCase();if(!list)return;const rows=data.map((r,i)=>({r,i})).filter(x=>!q||String(x.r['이름']??'').toLowerCase().includes(q));list.innerHTML=rows.map(({r,i})=>`<label class="exclude-item"><input type="checkbox" data-exclude-index="${i}" ${isUnusedCharacter(i,r)?'checked':''}><span>${esc(r['이름']||'-')}</span><span class="meta">${esc(r['기업']||'')} · ${esc(r['클래스']||'')}</span></label>`).join('');list.querySelectorAll('input[data-exclude-index]').forEach(cb=>cb.addEventListener('change',()=>{const i=Number(cb.dataset.excludeIndex);const name=characterName(i,data[i]); if(name){if(cb.checked)unusedCharacters.add(name);else unusedCharacters.delete(name);}updateExcludeCount();}));updateExcludeCount();}
@@ -7489,7 +7514,7 @@ html.dark-theme #outpostPanel .outpost-final-stage-btn{
   object-position:center;
   border-radius:50%;
 }
-</style><script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=20261128-ownership3"></script><script src="profile-import-button.js?v=20261128-roster2"></script><script src="pedia.js?v=1058"></script><script src="wishlist.js?v=3.24"></script><script src="skill-status.js?v=1.16"></script><style id="character-image-column-v004">
+</style><script src="account-level-sync-own-v1578.js"></script><script type="module" src="profile-sync-modal-v1582.mjs"></script><script src="pedia.js?v=1586"></script><script src="wishlist.js?v=1586"></script><script src="skill-status.js?v=1581"></script><style id="character-image-column-v004">
 /* v1.013: 니케 사진을 이름과 분리된 고정 폭 열로 표시 */
 #characterPanel th[data-column-key="사진"],
 #characterPanel td.character-image-column-cell{
