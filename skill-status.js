@@ -3,7 +3,7 @@
   'use strict';
 
   const PANEL_ID = 'skillStatusPanel';
-  const PEDIA_URL = 'assets/nikke-pedia-master.json?v=1055';
+  const PEDIA_URL = 'assets/nikke-pedia-master.json?v=1581';
   const OWNED_PREFIX = 'nikke_synced_owned_characters_v1_';
   const UNOWNED_PREFIX = 'nikke_unowned_characters_v1_';
   const ACCOUNT_DATA_PREFIX = 'nikkeGearManagerV6_account_';
