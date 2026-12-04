@@ -343,7 +343,12 @@
           if(regionSelect) regionSelect.focus();
         }
         status.className='bl-direct-status error';
-        status.textContent=text(error&&error.message||error||'외부 API 동기화에 실패했습니다. 기존 데이터는 유지됩니다.');
+        const errorMessage=text(error&&error.message||error||'외부 API 동기화에 실패했습니다. 기존 데이터는 유지됩니다.');
+        const autoBanned=requestedAreaId===null&&errorMessage.includes('서버 자동 확인에 실패했습니다.')&&/1300019|user is banned/i.test(errorMessage);
+        if(error?.code==='multiple_areas'||autoBanned){
+          status.textContent='여러 서버에 니케가 감지되었습니다. 서버를 선택해 주세요.';
+          if(autoBanned){console.warn('[NIKKE GM] Automatic server lookup failed:',errorMessage);if(regionSelect)regionSelect.focus();}
+        }else status.textContent=errorMessage;
         if(error&&error.code==='provider_auth_expired')
           status.textContent+=' 현재 외부 API 인증이 만료되었습니다. 기존 계정 데이터는 유지됩니다.';
       }finally{
