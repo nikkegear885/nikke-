@@ -822,5 +822,17 @@
   {
     "name": "홍련 : 신살",
     "image": "https://npc-jail.pages.dev/assets/nikke/sprite/si_c472_00_s.webp"
+  },
+  {
+    "name": "스카이",
+    "image": "https://raw.githubusercontent.com/Mi2O-nikke/Nikke-db/main/public/assets/images/sprite/si_c530_00_s.png"
+  },
+  {
+    "name": "브래디 : 산타 슈톨렌",
+    "image": "https://raw.githubusercontent.com/Mi2O-nikke/Nikke-db/main/public/assets/images/sprite/si_c522_00_s.png"
+  },
+  {
+    "name": "키리 : 블라인드 루돌프",
+    "image": "https://raw.githubusercontent.com/Mi2O-nikke/Nikke-db/main/public/assets/images/sprite/si_c034_00_s.png"
   }
 ]

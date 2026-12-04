@@ -684,20 +684,30 @@
     const n=Number(v);
     return Number.isInteger(n)&&n>=1&&n<=max?n:null;
   }
+  function readLevelScope(){
+    try{return JSON.parse(localStorage.getItem(accountLevelScopeKey)||'null');}catch(_){return null;}
+  }
+  function isCurrentLevelAccount(name){
+    try{return name===(localStorage.getItem('nikke_active_account_v1')||'계정1');}catch(_){return false;}
+  }
+  function scopeChanged(prior,name,baseline){
+    return !!prior?.account&&(prior.account!==name||
+      (!!prior.profileId&&(!baseline||prior.profileId!==baseline.profileId||Number(prior.areaId)!==Number(baseline.areaId))));
+  }
+  function resetScopedLevels(){
+    const basic=defaults();state.current=basic.current;state.outpost=basic.outpost;
+  }
   function applyImportedLevels(data){
     const name=String(data.account||'');
-    if(!name)return;
-    let prior=null;
-    try{prior=JSON.parse(localStorage.getItem(accountLevelScopeKey)||'null');}catch(_){}
+    if(!name||!isCurrentLevelAccount(name))return;
+    const prior=readLevelScope();
     const b=data.baseline;
     const importedCurrent=validImportedLevel(b?.synchroLevel,1200);
     const importedOutpost=validImportedLevel(b?.outpostLevel,800);
     if(!b||b.account!==name||(importedCurrent===null&&importedOutpost===null)){
       // Do not carry a previously synced account's levels into an unlinked slot.
-      if(prior?.account&&prior.account!==name){
-        const basic=defaults();
-        state.current=basic.current;
-        state.outpost=basic.outpost;
+      if(scopeChanged(prior,name,null)){
+        resetScopedLevels();
         try{localStorage.setItem(accountLevelScopeKey,JSON.stringify({account:name}));}catch(_){}
         try{localStorage.setItem(storageKey,JSON.stringify(state));}catch(_){}
         render();
@@ -706,6 +716,7 @@
       if(note)note.textContent="현재 계정의 동기화된 레벨이 없습니다. 직접 입력할 수 있습니다.";
       return;
     }
+    if(scopeChanged(prior,name,b))resetScopedLevels();
     if(importedCurrent!==null)state.current=importedCurrent;
     if(importedOutpost!==null)state.outpost=importedOutpost;
     try{
@@ -719,6 +730,8 @@
   window.addEventListener("message",event=>{
     if(parent===window||event.origin!==location.origin||event.source!==parent)return;
     if(event.data?.type==="nikke-gm-my-synchro"){
+      const name=String(event.data.account||'');
+      if(!name||!isCurrentLevelAccount(name))return;
       const synchro=validImportedLevel(event.data.synchroLevel,1200);
       const outpost=validImportedLevel(event.data.outpostLevel,800);
       const note=el("syn-level-sync-status");
@@ -726,14 +739,16 @@
         if(note)note.textContent=String(event.data.message||"동기화된 싱크로·전초기지 레벨이 없습니다. 먼저 계정을 동기화해 주세요.");
         return;
       }
-      // Apply only valid, account-scoped levels. Goal, owned resources and all
-      // other calculator settings must remain exactly as the user entered them.
+      // On an account/profile change, missing values must not come from the previous account.
+      // Preserve goal, resources and all other user-entered calculator settings.
+      const changedScope=scopeChanged(readLevelScope(),name,event.data);
+      if(changedScope)resetScopedLevels();
       if(synchro!==null)state.current=synchro;
       if(outpost!==null)state.outpost=outpost;
       const currentInput=root.querySelector('input[data-key="current"]');
       const outpostInput=root.querySelector('input[data-key="outpost"]');
-      if(currentInput&&synchro!==null)currentInput.value=String(synchro);
-      if(outpostInput&&outpost!==null)outpostInput.value=String(outpost);
+      if(currentInput&&(synchro!==null||changedScope))currentInput.value=String(state.current);
+      if(outpostInput&&(outpost!==null||changedScope))outpostInput.value=String(state.outpost);
       try{
         localStorage.setItem(storageKey,JSON.stringify(state));
         localStorage.setItem(accountLevelScopeKey,JSON.stringify({
@@ -750,7 +765,7 @@
         ].filter(Boolean).join(" / ");
         note.textContent="계정 "+String(event.data.account||"")+" · "+changed+
           " 적용 완료 (목표 레벨·보유 재화 유지)"+
-          (synchro===null||outpost===null?" · 미조회 항목은 기존값 유지":"");
+          (synchro===null||outpost===null?(changedScope?" · 미조회 항목은 기본값 사용":" · 미조회 항목은 기존값 유지"):"");
       }
       return;
     }

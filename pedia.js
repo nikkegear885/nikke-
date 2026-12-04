@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 const SOURCE_URL='https://www.blablalink.com/shiftyspad/nikke-list';
-const DATA_URL='assets/nikke-pedia-master.json?v=1050';
+const DATA_URL='assets/nikke-pedia-master.json?v=1581';
 const esc=(v)=>String(v??'').replace(/[&<>'"]/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 
 function injectStyle(){
@@ -237,6 +237,8 @@ function isOverspecPediaName(name){
   return OVERSPEC_PEDIA_NAMES.has(normalizePediaName(name));
 }
 const LIMITED_PEDIA_NAMES = new Set([
+  "브래디 : 산타 슈톨렌",
+  "키리 : 블라인드 루돌프",
   "2B",
   "신데렐라 : 크리스탈 웨이브",
   "길로틴 : 윈터 슬레이어",
@@ -277,6 +279,7 @@ const LIMITED_PEDIA_NAMES = new Set([
 ].map(normalizePediaName));
 
 const DISTRIBUTION_PEDIA_NAMES = new Set([
+  "라푼젤 : 생츄어리",
   "앵커",
   "네베",
   "차임",
@@ -377,8 +380,15 @@ async function openPediaSkill(name,id){
     }catch(err){console.warn('[pedia] internal skill data unavailable',err);}
     if(data){renderPediaSkills(name,data);return;}
     const apiItem=pediaItems.find(item=>item.apiId&&Number(item.apiId)===Number(id)&&normalizePediaName(item.name)===normalizePediaName(name));
-    if(!apiItem)throw new Error(name+'의 저장된 스킬 정보가 없습니다.');
-    const detail=await requestPediaApi('/api/nikkes/'+encodeURIComponent(apiItem.apiId)+'?fields=id,name,details.skills');
+    // Curated cards can exist before their local skill file is updated. Only use verified resource IDs
+    // and validate the returned identity, without touching wishlist eligibility or player profiles.
+    const missingLocalSkillResources={'마리안 : 퀸':19,'홍련 : 신살':472,'라푼젤 : 생츄어리':473,'스카이':530,'브래디 : 산타 슈톨렌':522,'키리 : 블라인드 루돌프':34};
+    const resourceId=missingLocalSkillResources[name];
+    const lookupId=apiItem?.apiId??resourceId;
+    if(!lookupId)throw new Error(name+'의 저장된 스킬 정보가 없습니다.');
+    const detail=await requestPediaApi('/api/nikkes/'+encodeURIComponent(lookupId)+'?fields=id,resourceId,name,details.skills');
+    if(!detail||normalizePediaName(localizedName(detail.name))!==normalizePediaName(name)||
+       (apiItem?Number(detail.id)!==Number(apiItem.apiId):Number(detail.resourceId)!==resourceId))throw new Error('스킬 정보의 니케 식별 정보가 일치하지 않습니다.');
     const skills=detail?.details?.skills;
     if(!Array.isArray(skills)||!skills.length)throw new Error('API에 이 니케의 스킬 정보가 없습니다.');
     modal.querySelector('#pediaSkillTitle').textContent=name+' · 스킬 정보';
@@ -416,7 +426,7 @@ async function loadPediaFilterMeta(){
     const raw=(Number.isFinite(id)&&byId.get(id))||byName.get(normalizePediaName(name))||{};
     const burst=String(raw?.['버스트']??'').replace(/[^0-9]/g,'')||String(skill?.b??'').replace(/[^0-9]/g,'');
     const company=isOverspecPediaName(name)?'필그림':String(raw?.['기업']??skill?.co??'').trim();
-    pediaFilterMeta.set(name,item.apiMeta||{company,className:String(raw?.['클래스']??skill?.c??'').trim(),weapon:String(raw?.['무기']??'').trim(),element:String(raw?.['속성']??skill?.e??'').trim(),rarity:String(skill?.r??'').trim().toUpperCase(),burst});
+    pediaFilterMeta.set(name,item.apiMeta||{company,className:String(raw?.['클래스']??skill?.c??'').trim(),weapon:String(raw?.['무기']??'').trim(),element:String(raw?.['속성']??skill?.e??'').trim(),rarity:String(skill?.r??raw?.['희귀도']??'').trim().toUpperCase(),burst});
   });
   return pediaFilterMeta;
 }

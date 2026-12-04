@@ -24,6 +24,9 @@
   function isOverspecWishlistName(name){ return OVERSPEC_WISHLIST_NAMES.has(norm(name)); }
   // Keep limited/distribution characters out of wishlist choices and auto-recommendations.
   const WISHLIST_EXCLUDED_NAMES = new Set([
+    "브래디 : 산타 슈톨렌",
+    "키리 : 블라인드 루돌프",
+    "라푼젤 : 생츄어리",
     "2B",
     "신데렐라 : 크리스탈 웨이브",
     "길로틴 : 윈터 슬레이어",
@@ -108,6 +111,11 @@
           if(entry && entry.name && rarity) map.set(norm(entry.name), rarity);
         });
         if(!map.size) throw new Error('등급 데이터가 비어 있습니다.');
+        // Verified roster metadata may be newer than the local skill descriptions.
+        for(const row of (Array.isArray(window.__NIKKE_RAW)?window.__NIKKE_RAW:[])){
+          const name=norm(row?.['이름']),rarity=String(row?.['희귀도']||'').toUpperCase();
+          if(name&&!map.has(name)&&['SSR','SR','R'].includes(rarity))map.set(name,rarity);
+        }
         nikkeRarityMap = map;
         rarityDataReady = true;
         return true;
