@@ -4384,7 +4384,7 @@ html.dark-theme .name-cell-image{
 (function(){
   // Keep the visible build label in sync with the version embedded in this page.
   // Do not redirect/reload the page based on a separately cached VERSION file.
-  var EMBEDDED_VERSION='1.589';
+  var EMBEDDED_VERSION='1.590';
   function applyVersion(){
     var el=document.getElementById('siteVersionCorner');
     if(el) el.textContent='VERSION '+EMBEDDED_VERSION;
@@ -4875,6 +4875,10 @@ const sets={기업:['미실리스','엘리시온','테트라','필그림','어�
 const gearParts=['머리','몸통','장갑','다리'];
 function esc(s){return String(s??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));}
 function num(v){const n=Number(v);return Number.isFinite(n)?n:0}
+function combatPower(v){
+  if(typeof v==='string' && /^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(v.trim()))v=Number(v.trim().replace(/,/g,''));
+  return Number.isSafeInteger(v)&&v>0?v:0;
+}
 let NIKKE_PEDIA_IMAGES={};
 let NIKKE_PEDIA_IMAGES_LOADED=false;
 async function loadNikkePediaImages(){
@@ -5110,6 +5114,24 @@ function applyBlablalinkSyncPayload(p,targetAccount){
   }
   const canApplyFullOwnership=isExternal?ownershipRosterComplete:!partialExternal;
   let matched=0,changed=0,skillDataCount=0,gearDataCount=0;
+  let combatDataCount=0;
+  if(isExternal && Array.isArray(p.combatPowers)){
+    const entries=new Map(), duplicates=new Set();
+    const claimed=new Map((Array.isArray(p.ownedNames)?p.ownedNames:[]).map((name,i)=>[normalizeRosterName(canonicalSyncCharacterName(name,p.ownedCodes?.[i])),String(p.ownedCodes?.[i]??'')]));
+    for(const u of p.combatPowers){
+      const code=String(u?.name_code??'').trim();
+      const key=normalizeRosterName(canonicalSyncCharacterName(u?.name,code));
+      if(!key||!code||claimed.get(key)!==code||!byName.has(key))continue;
+      if(entries.has(key)){duplicates.add(key);continue;}
+      entries.set(key,combatPower(u.combat));
+    }
+    for(const [key,value] of entries){
+      if(!value||duplicates.has(key))continue;
+      const row=targetData[byName.get(key)];
+      if(row['전투력']!==value){row['전투력']=value;changed++;}
+      combatDataCount++;
+    }
+  }
   const syncedIndices=new Set();
   for(const u of verifiedUpdates){
     const idx=byName.get(normalizeRosterName(canonicalSyncCharacterName(u?.name,u?.name_code??u?.nameCode)));
@@ -5255,6 +5277,7 @@ function applyBlablalinkSyncPayload(p,targetAccount){
     // A character absent from the authoritative synced roster is unowned; clear stale
     // local/test breakthrough and core values rather than showing them as current account data.
     if(!owned){
+      if(row['전투력']!==0){row['전투력']=0;changed++}
       if(num(row['돌파'])!==0){row['돌파']=0;changed++}
       if(num(row['코강'])!==0){row['코강']=0;changed++}
       for(const key of ['스킬1','스킬2','버스트스킬']){
@@ -5302,6 +5325,7 @@ function applyBlablalinkSyncPayload(p,targetAccount){
       .forEach(name=>nextUnowned.add(name));
   }
   // Report whether the complete ownership roster was applied, separately from detail errors.
+  p.combat_data_count=combatDataCount;
   p.ownership_complete_applied=canApplyFullOwnership;
   p.auto_unowned_count=canApplyFullOwnership?nextUnowned.size:null;
   p.new_unowned_count=canApplyFullOwnership
@@ -5861,11 +5885,11 @@ function getFiltered(){
     return true;
   });
   const sort=document.getElementById('powerSort')?.value||'none';
-  if(sort==='power_desc') arr.sort((a,b)=>num(b.r['전투력'])-num(a.r['전투력']));
-  else if(sort==='power_asc') arr.sort((a,b)=>num(a.r['전투력'])-num(b.r['전투력']));
+  if(sort==='power_desc') arr.sort((a,b)=>combatPower(b.r['전투력'])-combatPower(a.r['전투력']));
+  else if(sort==='power_asc') arr.sort((a,b)=>combatPower(a.r['전투력'])-combatPower(b.r['전투력']));
   else if(sort==='burst_asc'){
     const burstOrder=v=>{const m=String(v??'').match(/(\\d+)/);return m?Number(m[1]):999;};
-    arr.sort((a,b)=>burstOrder(a.r['버스트'])-burstOrder(b.r['버스트']) || num(b.r['전투력'])-num(a.r['전투력']));
+    arr.sort((a,b)=>burstOrder(a.r['버스트'])-burstOrder(b.r['버스트']) || combatPower(b.r['전투력'])-combatPower(a.r['전투력']));
   }
   return arr;
 }
@@ -5920,7 +5944,7 @@ function renderTable(){
       미사용:(()=>{const st=characterStatusState(i,r);const label=st==='unowned'?'미보유':'미사용';return `<button type="button" class="unused-status-toggle ${st==='unused'?'active':''} ${st==='unowned'?'unowned':''}" onclick="event.stopPropagation();toggleCharacterStatus(${i})" aria-label="${esc(r['이름'])} 상태 변경">${label}</button>`})(),
 
       머리:gearCells['머리'], 몸통:gearCells['몸통'], 장갑:gearCells['장갑'], 다리:gearCells['다리'],
-      전투력:num(r['전투력']).toLocaleString(),
+      전투력:combatPower(r['전투력']).toLocaleString(),
       기업:`<span class="tag">${esc(canonicalCharacterCompany(r))}</span>`,
       속성:esc(r['속성']),
       버스트:esc(r['버스트']),
@@ -7514,7 +7538,7 @@ html.dark-theme #outpostPanel .outpost-final-stage-btn{
   object-position:center;
   border-radius:50%;
 }
-</style><script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=1588"></script><script src="profile-import-button.js?v=1589"></script><script src="pedia.js?v=1586"></script><script src="wishlist.js?v=1586"></script><script src="skill-status.js?v=1581"></script><style id="character-image-column-v004">
+</style><script src="account-level-sync.js?v=1.539"></script><script src="scriptless-sync.js?v=1590"></script><script src="profile-import-button.js?v=1589"></script><script src="pedia.js?v=1586"></script><script src="wishlist.js?v=1586"></script><script src="skill-status.js?v=1581"></script><style id="character-image-column-v004">
 /* v1.013: 니케 사진을 이름과 분리된 고정 폭 열로 표시 */
 #characterPanel th[data-column-key="사진"],
 #characterPanel td.character-image-column-cell{
